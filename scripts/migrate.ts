@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { Pool } from 'pg';
+import 'dotenv/config';
 
 async function main() {
   // Inisialisasi koneksi pool ke PostgreSQL menggunakan URI dari environment variable.

@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { pool } from './db/pool';
 import { createApp } from './app';
 
