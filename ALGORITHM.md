@@ -1,68 +1,58 @@
-# Algorithm - Production Plan Balancing (Case 1, Task 1)
+# Dokumentasi Algoritma: Production Planning Balancer
 
-## Problem
-Given `quantities[1..n]` (non-negative integers), redistribute the total as
-evenly as possible across the **active** slots (value != 0) without changing
-the grand total, while inactive slots (value == 0) must stay 0.
+## 1. Pernyataan Masalah
 
-## Assumptions (also required to be written down per instructions)
-- "0 means the day doesn't operate" is fixed for the *original* value only;
-  the balancer never turns an active slot into 0 or vice versa.
-- Ties when distributing the remainder are broken by **earliest slot index**,
-  per the spec ("slot yang muncul lebih dahulu mendapat prioritas").
-- Input must be non-negative integers; negative numbers and fractions are
-  rejected (not silently rounded/clamped), because clamping would hide
-  invalid data entry from the caller.
-- An all-zero plan (no active slots) is valid and simply returns all zeros.
-- The candidate token / RequestCode uniqueness is a persistence-layer
-  concern (Case 2/3), not part of this pure function.
+Diberikan array `quantities[1..n]` berisi bilangan bulat non-negatif. Total nilai harus didistribusikan secara merata hanya ke slot yang **aktif** (`original != 0`).
 
-## Pseudocode
-```
-function balancePlan(quantities[1..n]):
-    for each q in quantities:
-        if q is not an integer: raise InvalidInput
-        if q < 0: raise InvalidInput
+Ketentuan:
+- Total akhir harus sama dengan total awal.
+- Slot dengan nilai awal `0` harus tetap `0`.
+- Selisih nilai antar-slot aktif maksimal `1`.
 
-    if n == 0: return []
+## 2. Asumsi dan Batasan
 
-    active = [ i for i in 1..n if quantities[i] != 0 ]
-    activeCount = length(active)
+- Status aktif ditentukan berdasarkan nilai **awal**, bukan hasil distribusi.
+- Sisa pembagian diberikan berdasarkan **nilai original terbesar**, lalu **indeks terkecil** jika nilainya sama.
+- Input harus berupa bilangan bulat non-negatif. Input tidak valid akan menghasilkan `InvalidInputError`.
+- Array kosong dan array yang seluruhnya `0` merupakan input valid.
+- Validasi `Candidate Token` dan `RequestCode` berada di luar fungsi ini.
+
+## 3. Pseudocode
+
+```text
+function balancePlan(quantities):
+    validate all values are non-negative integers
+
+    if quantities is empty:
+        return []
+
+    active = indices where quantities[i] != 0
     total = sum(quantities)
+    balanced = array of zeros
 
-    balanced = array of n zeros
+    if active is not empty:
+        base = floor(total / length(active))
+        remainder = total mod length(active)
 
-    if activeCount > 0:
-        base = floor(total / activeCount)
-        remainder = total mod activeCount
+        set balanced[i] = base for each active i
 
-        for i in active:
-            balanced[i] = base
+        priority = sort active by:
+            1. original value descending
+            2. index ascending
 
-        # highest original value first, earliest index breaks ties
-        priority = sort(active, by = (value desc, index asc))
-
-        for k in 0..remainder-1:
+        for k = 0 to remainder - 1:
             balanced[priority[k]] += 1
 
     return balanced
-```
 
-## Complexity
-- Time: `O(n log n)` — dominated by sorting the active slots to decide
-  remainder priority. (Could be reduced to `O(n)` with a selection
-  algorithm / bucket approach, but `n` is a handful of slots per plan, so
-  the simpler sort is preferred for readability.)
-- Space: `O(n)` for the active-index list, the sorted priority list, and the
-  output array.
+## 4. Kompleksitas
 
-## Proof sketch of invariants
-- **Total preserved**: `sum(balanced) = activeCount*base + remainder`.
-  By construction `total = activeCount*base + remainder` (division
-  identity), and inactive slots contribute 0 to both original and balanced
-  sums. Hence `sum(balanced) == total == sum(original)`.
-- **Inactive stays 0**: inactive slots are never written to; `balanced[]`
-  starts as all zeros and only indices in `active` are ever assigned.
-- **Max spread <= 1 among active slots**: every active slot's balanced value
-  is either `base` or `base+1` (each active slot gets `base`, then at most
-  one extra `+1`). So `max - min <= (base+1) - base = 1`.
+- **Waktu:** `O(n log n)` karena proses sorting.
+- **Ruang:** `O(n)` untuk indeks aktif, prioritas, dan output.
+- Sorting dipilih karena jumlah slot maksimal hanya 31 hari sehingga lebih sederhana dan mudah dipelihara.
+
+## 5. Pembuktian Invarian
+
+- **Total tetap:** `activeCount × base + remainder = total`, sehingga total akhir sama dengan total awal.
+- **Slot non-aktif tetap `0`:** hanya indeks aktif yang dimodifikasi.
+- **Pemerataan:** setiap slot aktif mendapat `base` atau `base + 1`, sehingga `max - min ≤ 1`.
