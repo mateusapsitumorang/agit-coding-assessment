@@ -16,7 +16,7 @@ export function createApp(pool: Pool): Express {
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api', planningRoutes(service));
 
-  // Central error handler: never leak a partial 500 with an unhandled stack.
+  // Penangan kesalahan pusat: jangan sampai membocorkan respons 500 parsial yang menyertakan stack trace yang tidak tertangani.
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     console.error(err);
     res.status(500).json({ error: 'Internal server error' });

@@ -1,40 +1,257 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
-<meta charset="UTF-8" />
-<title>VEH Production Planning Balancer</title>
-<style>
-  body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; }
-  h1 { font-size: 1.3rem; }
-  input, button { font-size: 1rem; padding: 0.4rem; margin: 0.2rem 0; }
-  #slots input { width: 60px; margin-right: 4px; }
-  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
-  th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: right; }
-  th:first-child, td:first-child { text-align: left; }
-  .state { padding: 0.6rem; border-radius: 4px; margin: 0.6rem 0; }
-  .error { background: #ffe1e1; color: #900; }
-  .success { background: #e3ffe1; color: #073; }
-  .loading { background: #eef; color: #225; }
-  .empty { color: #777; font-style: italic; }
-  section { margin-top: 2rem; border-top: 1px solid #ddd; padding-top: 1rem; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Production Planning Balancer</title>
+  <style>
+    :root {
+      --text: #222;
+      --text-dim: #666;
+      --border: #ddd;
+      --bg: #fafafa;
+      --accent: #2563eb;
+      --error-bg: #fdecea;
+      --error-text: #a3221a;
+      --success-bg: #eafaf0;
+      --success-text: #146c33;
+      --loading-bg: #eef2fb;
+      --loading-text: #2a4a9c;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      max-width: 720px;
+      margin: 2rem auto;
+      padding: 0 1rem 3rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      margin-bottom: 0.25rem;
+    }
+
+    h2 {
+      font-size: 1.05rem;
+      margin: 0 0 1rem;
+    }
+
+    p.intro {
+      color: var(--text-dim);
+      margin-top: 0;
+      font-size: 0.92rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--text-dim);
+      margin-bottom: 0.25rem;
+    }
+
+    .field {
+      margin-bottom: 1rem;
+    }
+
+    .field-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .field-row .field {
+      flex: 1 1 220px;
+    }
+
+    input {
+      font-size: 0.95rem;
+      padding: 0.5rem 0.6rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      width: 100%;
+    }
+
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    #slots {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0.5rem 0 1.25rem;
+    }
+
+    #slots input {
+      width: 72px;
+    }
+
+    button {
+      font-size: 0.9rem;
+      padding: 0.55rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #f2f2f2;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #submitBtn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      width: 100%;
+      padding: 0.65rem 1rem;
+      font-weight: 600;
+      margin-top: 0.25rem;
+    }
+
+    #submitBtn:hover {
+      filter: brightness(1.08);
+    }
+
+    .state {
+      padding: 0.6rem 0.8rem;
+      border-radius: 6px;
+      margin: 0.75rem 0;
+      font-size: 0.88rem;
+    }
+
+    .error {
+      background: var(--error-bg);
+      color: var(--error-text);
+    }
+
+    .success {
+      background: var(--success-bg);
+      color: var(--success-text);
+    }
+
+    .loading {
+      background: var(--loading-bg);
+      color: var(--loading-text);
+    }
+
+    .empty {
+      color: var(--text-dim);
+      font-style: italic;
+      font-size: 0.9rem;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      text-align: right;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    th {
+      background: var(--bg);
+      font-weight: 600;
+    }
+
+    section {
+      margin-top: 2.25rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+
+    #historyList ul {
+      list-style: none;
+      padding: 0;
+      margin: 0.75rem 0 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    #historyList li {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    #historyList a {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.8rem;
+      text-decoration: none;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    #historyList a:hover {
+      background: var(--bg);
+    }
+
+    #historyList a span:last-child {
+      color: var(--text-dim);
+    }
+
+    #detail p {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      margin: 0 0 0.5rem;
+    }
+
+    #detail b {
+      color: var(--text);
+    }
+  </style>
 </head>
+
 <body>
-  <h1>VEH — Production Planning Balancer</h1>
+  <h1>Production Planning Balancer</h1>
+  <p class="intro">Susun rencana produksi per slot, seimbangkan kuantitas, lalu pantau riwayat prosesnya.</p>
 
   <section>
     <h2>Input rencana</h2>
-    <label>Request Code
-      <input id="requestCode" placeholder="REQ-001" />
-    </label><br/>
-    <label>Candidate Token
-      <input id="candidateToken" placeholder="VEH-CANDIDATE_CODE" />
-    </label><br/>
-    <label>Jumlah slot
+    <div class="field-row">
+      <div class="field">
+        <label for="requestCode">Request Code</label>
+        <input id="requestCode" placeholder="REQ-001" />
+      </div>
+      <div class="field">
+        <label for="candidateToken">Candidate Token</label>
+        <input id="candidateToken" placeholder="VEH-CANDIDATE_CODE" />
+      </div>
+    </div>
+
+    <div class="field" style="max-width: 160px;">
+      <label for="slotCount">Jumlah slot</label>
       <input id="slotCount" type="number" min="1" max="31" value="7" />
-    </label>
+    </div>
     <button id="genSlots">Generate slot input</button>
     <div id="slots"></div>
+
     <button id="submitBtn">Proses & Simpan</button>
     <div id="formState"></div>
     <div id="preview"></div>
@@ -52,120 +269,121 @@
     <div id="detail" class="empty">Klik salah satu item history untuk melihat detail.</div>
   </section>
 
-<script>
-const $ = (id) => document.getElementById(id);
+  <script>
+    const $ = (id) => document.getElementById(id);
 
-function renderState(el, type, message) {
-  el.className = 'state ' + type;
-  el.textContent = message;
-}
-function clearState(el) { el.textContent = ''; el.className = ''; }
-
-$('genSlots').addEventListener('click', () => {
-  const n = Math.max(1, Math.min(31, Number($('slotCount').value) || 1));
-  const container = $('slots');
-  container.innerHTML = '';
-  for (let i = 0; i < n; i++) {
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.min = '0';
-    input.placeholder = 'Slot ' + (i + 1);
-    container.appendChild(input);
-  }
-});
-$('genSlots').click();
-
-function renderSlotTable(target, slots, totalOriginal, totalBalanced) {
-  let html = '<table><thead><tr><th>Slot</th><th>Original</th><th>Balanced</th><th>Aktif</th></tr></thead><tbody>';
-  for (const s of slots) {
-    html += `<tr><td>${s.slotOrder}</td><td>${s.original}</td><td>${s.balanced}</td><td>${s.isActive ? 'Ya' : 'Tidak'}</td></tr>`;
-  }
-  html += `</tbody></table><p>Total original: <b>${totalOriginal}</b> — Total balanced: <b>${totalBalanced}</b></p>`;
-  target.innerHTML = html;
-}
-
-$('submitBtn').addEventListener('click', async () => {
-  const formState = $('formState');
-  const preview = $('preview');
-  preview.innerHTML = '';
-  const requestCode = $('requestCode').value.trim();
-  const candidateToken = $('candidateToken').value.trim();
-  const quantities = Array.from(document.querySelectorAll('#slots input'))
-    .map((i) => Number(i.value));
-
-  if (!requestCode || !candidateToken) {
-    renderState(formState, 'error', 'Request Code dan Candidate Token wajib diisi.');
-    return;
-  }
-
-  renderState(formState, 'loading', 'Memproses...');
-  try {
-    const res = await fetch('/api/plannings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ requestCode, candidateToken, quantities }),
-    });
-    const body = await res.json();
-    if (!res.ok) {
-      renderState(formState, 'error', body.error || 'Gagal memproses.');
-      return;
+    function renderState(el, type, message) {
+      el.className = 'state ' + type;
+      el.textContent = message;
     }
-    renderState(formState, 'success', body.replay ? 'RequestCode sudah pernah diproses — menampilkan hasil sebelumnya.' : 'Berhasil disimpan.');
-    renderSlotTable(preview, body.data.slots, body.data.totalOriginal, body.data.totalBalanced);
+    function clearState(el) { el.textContent = ''; el.className = ''; }
+
+    $('genSlots').addEventListener('click', () => {
+      const n = Math.max(1, Math.min(31, Number($('slotCount').value) || 1));
+      const container = $('slots');
+      container.innerHTML = '';
+      for (let i = 0; i < n; i++) {
+        const input = document.createElement('input');
+        input.type = 'number';
+        input.min = '0';
+        input.placeholder = 'Slot ' + (i + 1);
+        container.appendChild(input);
+      }
+    });
+    $('genSlots').click();
+
+    function renderSlotTable(target, slots, totalOriginal, totalBalanced) {
+      let html = '<table><thead><tr><th>Slot</th><th>Original</th><th>Balanced</th><th>Aktif</th></tr></thead><tbody>';
+      for (const s of slots) {
+        html += `<tr><td>${s.slotOrder}</td><td>${s.original}</td><td>${s.balanced}</td><td>${s.isActive ? 'Ya' : 'Tidak'}</td></tr>`;
+      }
+      html += `</tbody></table><p>Total original: <b>${totalOriginal}</b> — Total balanced: <b>${totalBalanced}</b></p>`;
+      target.innerHTML = html;
+    }
+
+    $('submitBtn').addEventListener('click', async () => {
+      const formState = $('formState');
+      const preview = $('preview');
+      preview.innerHTML = '';
+      const requestCode = $('requestCode').value.trim();
+      const candidateToken = $('candidateToken').value.trim();
+      const quantities = Array.from(document.querySelectorAll('#slots input'))
+        .map((i) => Number(i.value));
+
+      if (!requestCode || !candidateToken) {
+        renderState(formState, 'error', 'Request Code dan Candidate Token wajib diisi.');
+        return;
+      }
+
+      renderState(formState, 'loading', 'Memproses...');
+      try {
+        const res = await fetch('/api/plannings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestCode, candidateToken, quantities }),
+        });
+        const body = await res.json();
+        if (!res.ok) {
+          renderState(formState, 'error', body.error || 'Gagal memproses.');
+          return;
+        }
+        renderState(formState, 'success', body.replay ? 'RequestCode sudah pernah diproses — menampilkan hasil sebelumnya.' : 'Berhasil disimpan.');
+        renderSlotTable(preview, body.data.slots, body.data.totalOriginal, body.data.totalBalanced);
+        loadHistory();
+      } catch (e) {
+        renderState(formState, 'error', 'Network error: ' + e.message);
+      }
+    });
+
+    async function loadHistory() {
+      const state = $('historyState');
+      const list = $('historyList');
+      renderState(state, 'loading', 'Memuat history...');
+      try {
+        const res = await fetch('/api/plannings?page=1&pageSize=10');
+        const body = await res.json();
+        clearState(state);
+        if (!body.data || body.data.length === 0) {
+          list.innerHTML = '<p class="empty">Belum ada data.</p>';
+          return;
+        }
+        list.innerHTML = '<ul>' + body.data.map((p) =>
+          `<li><a href="#" data-id="${p.planningId}"><span>${p.requestCode} — ${p.status}</span><span>${p.totalBalanced}</span></a></li>`
+        ).join('') + '</ul>';
+        list.querySelectorAll('a[data-id]').forEach((a) => {
+          a.addEventListener('click', async (ev) => {
+            ev.preventDefault();
+            loadDetail(a.getAttribute('data-id'));
+          });
+        });
+      } catch (e) {
+        renderState(state, 'error', 'Gagal memuat history: ' + e.message);
+      }
+    }
+
+    async function loadDetail(id) {
+      const detail = $('detail');
+      renderState(detail, 'loading', 'Memuat detail...');
+      try {
+        const res = await fetch('/api/plannings/' + id);
+        const body = await res.json();
+        if (!res.ok) {
+          renderState(detail, 'error', body.error || 'Gagal memuat detail.');
+          return;
+        }
+        detail.className = '';
+        detail.innerHTML = `<p>RequestCode: <b>${body.data.requestCode}</b> | Status: ${body.data.status} | Created: ${body.data.createdAt}</p>`;
+        const table = document.createElement('div');
+        detail.appendChild(table);
+        renderSlotTable(table, body.data.slots, body.data.totalOriginal, body.data.totalBalanced);
+      } catch (e) {
+        renderState(detail, 'error', 'Network error: ' + e.message);
+      }
+    }
+
+    $('refreshHistory').addEventListener('click', loadHistory);
     loadHistory();
-  } catch (e) {
-    renderState(formState, 'error', 'Network error: ' + e.message);
-  }
-});
-
-async function loadHistory() {
-  const state = $('historyState');
-  const list = $('historyList');
-  renderState(state, 'loading', 'Memuat history...');
-  try {
-    const res = await fetch('/api/plannings?page=1&pageSize=10');
-    const body = await res.json();
-    clearState(state);
-    if (!body.data || body.data.length === 0) {
-      list.innerHTML = '<p class="empty">Belum ada data.</p>';
-      return;
-    }
-    list.innerHTML = '<ul>' + body.data.map((p) =>
-      `<li><a href="#" data-id="${p.planningId}">${p.requestCode}</a> — ${p.status} — total ${p.totalBalanced}</li>`
-    ).join('') + '</ul>';
-    list.querySelectorAll('a[data-id]').forEach((a) => {
-      a.addEventListener('click', async (ev) => {
-        ev.preventDefault();
-        loadDetail(a.getAttribute('data-id'));
-      });
-    });
-  } catch (e) {
-    renderState(state, 'error', 'Gagal memuat history: ' + e.message);
-  }
-}
-
-async function loadDetail(id) {
-  const detail = $('detail');
-  renderState(detail, 'loading', 'Memuat detail...');
-  try {
-    const res = await fetch('/api/plannings/' + id);
-    const body = await res.json();
-    if (!res.ok) {
-      renderState(detail, 'error', body.error || 'Gagal memuat detail.');
-      return;
-    }
-    detail.className = '';
-    detail.innerHTML = `<p>RequestCode: <b>${body.data.requestCode}</b> | Status: ${body.data.status} | Created: ${body.data.createdAt}</p>`;
-    const table = document.createElement('div');
-    detail.appendChild(table);
-    renderSlotTable(table, body.data.slots, body.data.totalOriginal, body.data.totalBalanced);
-  } catch (e) {
-    renderState(detail, 'error', 'Network error: ' + e.message);
-  }
-}
-
-$('refreshHistory').addEventListener('click', loadHistory);
-loadHistory();
-</script>
+  </script>
 </body>
+
 </html>

@@ -1,6 +1,11 @@
 import { Pool, PoolClient } from 'pg';
 import { BalancedSlot } from '../domain/balance';
 
+
+//  Representasi entitas data terpadu (Aggregate Root) untuk hasil kalkulasi 'Planning'.
+//  Antarmuka ini bertindak sebagai kontrak balikan (return type) dari repositori 
+//  menuju lapisan layanan (Service Layer) maupun pengontrol (Controller).
+ 
 export interface PlanningRecord {
   planningId: string;
   requestCode: string;
@@ -12,10 +17,19 @@ export interface PlanningRecord {
   totalBalanced: number;
 }
 
+
+//  Kelas Repositori untuk entitas Planning.
+//  Mengelola seluruh interaksi operasional dengan basis data PostgreSQL, 
+//  termasuk abstraksi transaksi dan rekonstruksi data (hydration).
+
 export class PlanningRepository {
   constructor(private readonly pool: Pool) {}
 
-  /** Case 2: repeat RequestCode must not create a duplicate transaction. */
+  
+  //  Case 2: Pengecekan Idempotensi (Idempotency Check).
+  //  @param requestCode Pengidentifikasi unik dari klien (client-side).
+  //  @returns Objek PlanningRecord apabila ditemukan, atau null jika belum ada.
+
   async findByRequestCode(requestCode: string): Promise<PlanningRecord | null> {
     const planningRes = await this.pool.query(
       `SELECT planning_id, request_code, candidate_token, created_at, status
@@ -26,6 +40,10 @@ export class PlanningRepository {
     return this.hydrate(planningRes.rows[0]);
   }
 
+  
+  //  Mengambil detail spesifik dari sebuah transaksi berdasarkan identitas internal (Primary Key).
+  //  @param planningId Pengidentifikasi unik internal (UUID) dari tabel planning.
+  
   async findById(planningId: string): Promise<PlanningRecord | null> {
     const planningRes = await this.pool.query(
       `SELECT planning_id, request_code, candidate_token, created_at, status
@@ -36,6 +54,13 @@ export class PlanningRepository {
     return this.hydrate(planningRes.rows[0]);
   }
 
+  
+  //  Mengambil daftar riwayat (history) transaksi dengan dukungan paginasi.
+  //  Urutan data (sorting) dikonfigurasi secara menurun (descending) berdasarkan waktu pembuatan.
+   
+  //  @param limit Batas maksimal data yang dikembalikan.
+  //  @param offset Titik awal pengambilan data untuk keperluan paginasi.
+   
   async list(limit: number, offset: number): Promise<{ items: PlanningRecord[]; total: number }> {
     const countRes = await this.pool.query(`SELECT COUNT(*)::int AS count FROM planning`);
     const listRes = await this.pool.query(
@@ -43,16 +68,15 @@ export class PlanningRepository {
        FROM planning ORDER BY created_at DESC LIMIT $1 OFFSET $2`,
       [limit, offset]
     );
+    // Merekonstruksi seluruh baris data secara asinkron (parallel hydration)
     const items = await Promise.all(listRes.rows.map((row) => this.hydrate(row)));
     return { items, total: countRes.rows[0].count };
   }
 
-  /**
-   * Case 2 / Case 3 Task 7: atomic save. Header + all slot detail rows are
-   * written inside a single transaction; if any insert fails, everything is
-   * rolled back and no partial data is left behind.
-   * Ref: https://node-postgres.com/features/transactions
-   */
+ 
+  //  Case 2 / Case 3 Task 7: Penyimpanan Atomik (Atomic Save).
+  //  Referensi Dokumentasi: https://node-postgres.com/features/transactions
+  
   async createWithSlots(params: {
     requestCode: string;
     candidateToken: string;
@@ -93,9 +117,14 @@ export class PlanningRepository {
       await client.query('ROLLBACK');
       throw err;
     } finally {
+      // Membebaskan koneksi kembali ke dalam antrean (pool) tanpa memutus siklus aplikasi
       client.release();
     }
   }
+
+ 
+  //  Metode utilitas internal (helper) untuk merekonstruksi (hydrate) raw data 
+  //  dari basis data menjadi objek domain (PlanningRecord) yang utuh.
 
   private async hydrate(
     planningRow: any,
@@ -106,13 +135,16 @@ export class PlanningRepository {
     if (knownSlots) {
       slots = knownSlots;
     } else {
-      // Case 3 / Task 8: only the latest run's slots are ever surfaced.
+      // Case 3 / Task 8: Resolusi Versi Mutakhir (Latest Run).
+      // Untuk mencegah ambiguitas historis, sistem secara mutlak hanya memuat 
+      // dan menyajikan detail slot dari iterasi kalkulasi (run) yang paling baru.
       const runRes = await this.pool.query(
         `SELECT run_id FROM planning_run
          WHERE planning_id = $1
          ORDER BY run_number DESC LIMIT 1`,
         [planningRow.planning_id]
       );
+      
       if (runRes.rowCount === 0) {
         slots = [];
       } else {
@@ -130,6 +162,7 @@ export class PlanningRepository {
       }
     }
 
+    // Kalkulasi dinamis total kuantitas awal dan akhir untuk keperluan pelaporan detail
     const totalOriginal = slots.reduce((s, x) => s + x.original, 0);
     const totalBalanced = slots.reduce((s, x) => s + x.balanced, 0);
 
