@@ -1,6 +1,10 @@
-# VEH — Production Planning Balancer (Full-stack)
+# VEH Production Planning Balancer (Full-stack)
 
-Candidate token used throughout seed data / README: `VEH-MATEUSAS`
+Candidate token yang digunakan pada seed data dan konfigurasi project:
+
+```text
+VEH-MATEUSAS
+```
 
 > **Catatan:** `VEH-MATEUSAS` adalah candidate token yang digunakan pada project ini. Jika repository ini akan digunakan dengan token kandidat yang berbeda, sesuaikan nilai tersebut pada `seed.sql`, `.env`, dan konfigurasi terkait sebelum submit.
 
@@ -15,25 +19,79 @@ Candidate token used throughout seed data / README: `VEH-MATEUSAS`
 
 Unit test menjalankan fungsi balancing secara langsung. Integration test menjalankan Express app dengan `pg-mem` dan menggunakan migration yang sama dengan database sebenarnya, yaitu `migrations/001_init.sql`.
 
-## How to run
+## Cara Menjalankan
 
-### 1. Database
+### 1. Environment Variables
 
-Bagian ini diperlukan jika ingin menjalankan aplikasi menggunakan PostgreSQL asli.
+Salin file `.env.example` menjadi `.env`:
+
+```bash
+cp .env.example .env
+```
+
+Kemudian isi `.env` sesuai dengan kredensial PostgreSQL lokal:
+
+```text
+DATABASE_URL=postgres://<user>:<password>@localhost:5432/veh_planning
+PORT=3000
+```
+
+Default user PostgreSQL biasanya adalah `postgres`.
+
+File `.env` dibaca secara otomatis menggunakan package `dotenv` pada `src/server.ts` dan `scripts/migrate.ts`. Pastikan nilai `DATABASE_URL` sudah benar sebelum melanjutkan ke langkah berikutnya. Jika konfigurasi database tidak sesuai, aplikasi tidak dapat terhubung ke PostgreSQL.
+
+### 2. Database
+
+Buat database `veh_planning` terlebih dahulu menggunakan salah satu cara berikut.
+
+**Command Line** (`psql` / `createdb` harus sudah tersedia di `PATH`):
 
 ```bash
 createdb veh_planning
-psql veh_planning -f migrations/001_init.sql
-psql veh_planning -f migrations/seed.sql
-export DATABASE_URL=postgres://<user>:<pass>@localhost:5432/veh_planning
 ```
 
-`seed.sql` berisi data contoh untuk beberapa skenario dan dapat dilewati jika hanya ingin menjalankan aplikasi tanpa data awal.
+**pgAdmin (GUI)**
 
-### 2. App
+Jika `psql` atau `createdb` belum tersedia di `PATH`, terutama pada Windows setelah instalasi PostgreSQL baru, database dapat dibuat melalui pgAdmin:
+
+1. Buka pgAdmin dan connect ke server PostgreSQL lokal.
+2. Masukkan password PostgreSQL jika diminta.
+3. Klik kanan **Databases** → **Create** → **Database...**
+4. Isi **Name** dengan `veh_planning`.
+5. Isi **Owner** dengan `postgres`.
+6. Klik **Save**.
+
+Setelah database dibuat, jalankan migration untuk membuat schema dan tabel:
+
+```bash
+npm run migrate
+```
+
+Untuk sekaligus memasukkan 10 data contoh dari `migrations/seed.sql`, gunakan:
+
+**macOS / Linux:**
+
+```bash
+SEED=1 npm run migrate
+```
+
+**Windows PowerShell:**
+
+```powershell
+$env:SEED=1; npm run migrate
+```
+
+### 3. Aplikasi
+
+Install dependency terlebih dahulu:
 
 ```bash
 npm install
+```
+
+Kemudian jalankan aplikasi dalam mode development:
+
+```bash
 npm run dev
 ```
 
@@ -45,14 +103,14 @@ http://localhost:3000
 
 UI sederhana tersedia di folder `/public`.
 
-Untuk menjalankan versi production:
+Untuk menjalankan aplikasi dalam mode production:
 
 ```bash
 npm run build
 npm start
 ```
 
-### 3. Tests
+### 4. Testing
 
 Test tidak membutuhkan PostgreSQL server karena integration test menggunakan `pg-mem`.
 
@@ -62,11 +120,11 @@ npm run test:unit
 npm run test:integration
 ```
 
-* `npm test` menjalankan seluruh unit dan integration test.
+* `npm test` menjalankan seluruh unit test dan integration test.
 * `npm run test:unit` menjalankan test untuk fungsi balancing.
 * `npm run test:integration` menjalankan test API dan persistence.
 
-### 4. SQL analysis (Case 3)
+### 5. Analisis SQL (Case 3)
 
 Query Case 3 dapat dijalankan menggunakan PostgreSQL:
 
@@ -78,13 +136,13 @@ Semua query Case 3 berada di dalam satu file dan sudah diberi nomor sesuai task.
 
 ## API
 
-| Method | Path                 | Behavior                                                                                                                                                                       |
-| ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| POST   | `/api/plannings`     | Validasi input → proses balancing → simpan secara atomic. RequestCode yang sama akan mengembalikan data yang sudah ada dengan status `200`. Planning baru mengembalikan `201`. |
-| GET    | `/api/plannings`     | Menampilkan history planning secara paginated dan diurutkan dari yang terbaru (`?page=&pageSize=`).                                                                            |
-| GET    | `/api/plannings/:id` | Menampilkan detail input, output, total, status, dan timestamp.                                                                                                                |
+| Method | Path                 | Behavior                                                                                                                                                                                                     |
+| ------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| POST   | `/api/plannings`     | Memvalidasi input, menjalankan proses balancing, kemudian menyimpan data secara atomic. RequestCode yang sama akan mengembalikan data yang sudah ada dengan status `200`. Planning baru mengembalikan `201`. |
+| GET    | `/api/plannings`     | Menampilkan history planning secara paginated dan diurutkan dari yang terbaru (`?page=&pageSize=`).                                                                                                          |
+| GET    | `/api/plannings/:id` | Menampilkan detail input, output, total, status, dan timestamp.                                                                                                                                              |
 
-## Data model
+## Data Model
 
 Struktur data yang digunakan:
 
@@ -102,11 +160,11 @@ planning_slot
 
 `planning_slot` menyimpan detail masing-masing slot untuk suatu run.
 
-`planning_run` digunakan supaya versi proses terakhir dari sebuah planning bisa diketahui dengan jelas. Saat mengambil data, aplikasi memilih run dengan `run_number` paling tinggi sehingga data yang ditampilkan selalu berasal dari proses terakhir.
+`planning_run` digunakan supaya versi proses terakhir dari sebuah planning dapat diketahui dengan jelas. Saat mengambil data, aplikasi memilih run dengan `run_number` paling tinggi sehingga data yang ditampilkan selalu berasal dari proses terakhir.
 
 Saat ini setiap planning hanya diproses satu kali sehingga `run_number` selalu `1`. Struktur ini tetap memungkinkan adanya proses ulang di kemudian hari tanpa harus mengubah schema utama.
 
-## Assumptions
+## Asumsi
 
 * Nilai `0` pada input dianggap sebagai slot tidak aktif. Balancer tidak mengubah status aktif atau tidak aktif tersebut.
 * Jika hasil pembagian memiliki sisa, tambahan `+1` diberikan berdasarkan nilai awal terbesar. Jika nilainya sama, slot dengan index lebih kecil mendapat prioritas.
@@ -115,17 +173,17 @@ Saat ini setiap planning hanya diproses satu kali sehingga `run_number` selalu `
 * `RequestCode` memiliki constraint `UNIQUE` di database sehingga duplicate request tetap dicegah meskipun ada request yang masuk secara bersamaan.
 * Pengecekan duplicate `RequestCode` pada Case 3 tetap dilakukan untuk mengantisipasi kemungkinan adanya data lama sebelum constraint tersebut diterapkan.
 
-## Trade-offs
+## Trade-off
 
 ### Raw SQL
 
 Project ini menggunakan raw SQL daripada ORM. Dengan cara ini query database dapat dilihat dan dijalankan secara langsung, terutama untuk kebutuhan Case 3. Transaction dan constraint juga lebih mudah terlihat tanpa adanya abstraction tambahan dari ORM.
 
-### Tanpa frontend framework
+### Tanpa Frontend Framework
 
 UI dibuat menggunakan HTML, CSS, dan JavaScript biasa karena kebutuhan frontend hanya berupa UI sederhana. Tidak ada kebutuhan untuk menambahkan framework atau build tooling tambahan.
 
-### `pg-mem` untuk integration test
+### `pg-mem` untuk Integration Test
 
 Integration test menggunakan `pg-mem` supaya test dapat dijalankan tanpa PostgreSQL server.
 
@@ -133,13 +191,13 @@ Integration test menggunakan `pg-mem` supaya test dapat dijalankan tanpa Postgre
 
 Migration `001_init.sql` digunakan langsung oleh integration test sehingga tidak diperlukan schema khusus untuk testing.
 
-### Satu run untuk setiap planning
+### Satu Run untuk Setiap Planning
 
 Saat ini API hanya membuat planning baru dan belum menyediakan proses ulang untuk planning yang sudah ada. Karena itu, setiap planning hanya memiliki `run_number = 1`.
 
 Struktur `planning_run` tetap digunakan karena membantu kebutuhan query Case 3 dan memungkinkan fitur re-processing ditambahkan nantinya.
 
-## Seed data
+## Seed Data
 
 `migrations/seed.sql` menggunakan candidate token:
 
@@ -162,7 +220,7 @@ Data seed mencakup beberapa kondisi:
 
 Dua data terakhir memang dibuat tidak valid untuk menguji query anomaly pada Case 3 / Task 5.
 
-## What was verified, and how
+## Yang Telah Diverifikasi dan Cara Pengujiannya
 
 * `ALGORITHM.md` berisi pseudocode dan pembuktian invariant untuk Case 1 / Task 1.
 * `tests/domain/balance.test.ts` menguji skenario utama, edge case, dan invariant balancing.
@@ -172,29 +230,52 @@ Dua data terakhir memang dibuat tidak valid untuk menguji query anomaly pada Cas
 * `migrations/queries.sql` juga sudah dijalankan menggunakan PostgreSQL 16 untuk mengecek hasil query Case 3.
 * Dua data anomaly pada seed digunakan untuk memastikan query Task 5 dapat menemukan data yang bermasalah.
 
-## Not yet done / would do next with more time
+## Cara Menggunakan Aplikasi (UI)
 
-Beberapa hal belum dibuat karena tidak termasuk kebutuhan utama project:
+Setelah server berjalan dengan:
 
-* Authentication dan authorization pada API.
-* Rate limiting pada `POST /api/plannings`.
-* Migration runner. Saat ini file SQL masih dijalankan secara manual. Untuk project yang lebih panjang, migration runner seperti `node-pg-migrate` dapat digunakan.
+```bash
+npm run dev
+```
 
-## Cara pakai aplikasi (UI)
+buka:
 
-Setelah server jalan (`npm run dev`) dan `http://localhost:3000` dibuka di browser, alurnya seperti ini:
+```text
+http://localhost:3000
+```
+
+Alurnya sebagai berikut:
 
 1. Form **"Input rencana"** langsung tampil di halaman utama.
-2. Isi **Request Code** dengan kode unik untuk transaksi ini, misalnya `REQ-001`. Field ini yang bikin submit ulang dengan kode yang sama tidak membuat data duplikat (lihat behavior `POST /api/plannings` di atas).
+2. Isi **Request Code** dengan kode unik untuk transaksi ini, misalnya `REQ-001`. Field ini memastikan submit ulang dengan kode yang sama tidak membuat data duplikat.
 3. Isi **Candidate Token** dengan `VEH-MATEUSAS`.
 4. Isi **Jumlah slot**, misalnya `7` untuk rencana 7 hari (Senin–Minggu).
-5. Klik **Generate slot input** — akan muncul kolom input per slot (Slot 1 s/d Slot 7).
-6. Isi tiap slot dengan nilai rencana produksi. Contoh dari soal:
-7. Klik **Proses & Simpan**. Sistem akan memvalidasi input, menjalankan balancing logic (Case 1), lalu menyimpannya secara atomic. Untuk contoh di atas, hasil yang seharusnya muncul:
-8. Klik **Muat ulang history** untuk memuat daftar transaksi yang tersimpan, diurutkan dari yang terbaru.
-9. Klik salah satu item di history untuk melihat **Detail transaksi**: input awal, hasil balancing, total awal, total hasil, dan status.
+5. Klik **Generate slot input**. Akan muncul kolom input untuk setiap slot, misalnya Slot 1 sampai Slot 7.
+6. Isi setiap slot dengan nilai rencana produksi.
+7. Klik **Proses & Simpan**. Sistem akan memvalidasi input, menjalankan balancing logic (Case 1), lalu menyimpannya secara atomic.
+8. Klik **Muat ulang history** untuk memuat daftar transaksi yang tersimpan dan diurutkan dari yang terbaru.
+9. Klik salah satu item pada history untuk melihat **Detail transaksi**, termasuk input awal, hasil balancing, total awal, total hasil, dan status.
 
-**Menguji idempotency:** submit dua kali dengan Request Code yang persis sama (misalnya `REQ-001` lagi) transaksi kedua tidak akan membuat data baru, dan respons yang dikembalikan tetap konsisten dengan data pertama yang sudah tersimpan.
+### Menguji Idempotency
 
-**Menguji validasi:** coba isi salah satu slot dengan angka negatif atau pecahan (misal `-1` atau `2.5`) lalu Proses & Simpan — sistem harus menampilkan pesan error yang jelas dan tidak menyimpan data apa pun (tidak ada partial data).
+Submit dua kali dengan **Request Code** yang persis sama, misalnya `REQ-001`.
 
+Transaksi kedua tidak akan membuat data baru. Sistem akan mengembalikan data yang sudah tersimpan dari transaksi pertama.
+
+### Menguji Validasi
+
+Coba isi salah satu slot dengan angka negatif atau pecahan, misalnya:
+
+```text
+-1
+```
+
+atau:
+
+```text
+2.5
+```
+
+Kemudian klik **Proses & Simpan**.
+
+Sistem harus menampilkan pesan error yang jelas dan tidak menyimpan data apa pun sehingga tidak terjadi partial data.
