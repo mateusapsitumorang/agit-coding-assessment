@@ -5,55 +5,53 @@ function totalOf(quantities: number[]): number {
 }
 
 describe('balancePlan - required tests', () => {
-  // 1. Sample from the assessment spec
+  // Contoh yang diberikan di soal
   test('sample: matches the exact expected row from the spec', () => {
     const result = balancePlan([4, 5, 1, 7, 6, 4, 0]);
     expect(result.map((r) => r.balanced)).toEqual([4, 5, 4, 5, 5, 4, 0]);
   });
 
-  // 2. total habis dibagi (evenly divisible)
+  // Kalau totalnya bisa dibagi rata, semua slot aktif harus mendapat nilai yang sama
   test('total evenly divisible across active slots produces equal values', () => {
     const result = balancePlan([3, 3, 3]);
     expect(result.map((r) => r.balanced)).toEqual([3, 3, 3]);
   });
 
-  // 3. total bersisa (remainder distribution)
+  // Kalau ada sisa, sisa tersebut diberikan ke slot dengan nilai awal terbesar
   test('total with remainder distributes extra units to largest original values first', () => {
-    // total=10, activeCount=3 -> base=3, remainder=1 -> largest (idx2=5) gets +1
+    // total = 10, ada 3 slot aktif
+    // base = 3 dan sisa = 1, jadi slot dengan nilai awal terbesar mendapat +1
     const result = balancePlan([2, 3, 5]);
     expect(result.map((r) => r.balanced)).toEqual([3, 3, 4]);
     expect(totalOf(result.map((r) => r.balanced))).toBe(10);
   });
 
-  // 4. semua 0
+  // Tidak ada slot aktif, jadi semuanya tetap 0
   test('all zero plan stays all zero and reports every slot inactive', () => {
     const result = balancePlan([0, 0, 0, 0]);
     expect(result.map((r) => r.balanced)).toEqual([0, 0, 0, 0]);
     expect(result.every((r) => !r.isActive)).toBe(true);
   });
 
-  // 5. hanya satu slot aktif
+  // Kalau hanya ada satu slot aktif, seluruh total masuk ke slot tersebut
   test('a single active slot absorbs the entire total', () => {
     const result = balancePlan([0, 9, 0]);
     expect(result.map((r) => r.balanced)).toEqual([0, 9, 0]);
   });
 
-  // 6. tie (equal original values)
+  // Kalau nilai awalnya sama, slot dengan index lebih kecil diprioritaskan
   test('tie in original value is broken by earliest slot index', () => {
-    // total=9, activeCount=4 -> base=2, remainder=1
-    // values: idx0=3(highest, unique) -> gets the +1, no ambiguity here,
-    // so use a genuine tie for the remainder instead:
-    const result = balancePlan([2, 2, 2, 3]); // idx3 highest -> +1 to idx3
+    // idx3 punya nilai paling besar, jadi dia mendapat prioritas untuk sisa
+    const result = balancePlan([2, 2, 2, 3]);
     expect(result.map((r) => r.balanced)).toEqual([2, 2, 2, 3]);
 
-    // Real tie: two slots share the max original value; earliest wins.
-    const tie = balancePlan([5, 5, 1]); // total=11, count=3, base=3, rem=2
-    // priority order by (value desc, index asc): idx0(5), idx1(5), idx2(1)
-    // remainder=2 -> idx0 and idx1 both get +1
+    // Di sini idx0 dan idx1 punya nilai awal yang sama-sama paling besar.
+    // Karena sisanya 2, keduanya mendapat tambahan +1.
+    const tie = balancePlan([5, 5, 1]);
     expect(tie.map((r) => r.balanced)).toEqual([4, 4, 3]);
   });
 
-  // 7. input tidak valid
+  // Input negatif dan angka pecahan tidak diperbolehkan
   test('rejects negative and fractional input without mutating anything', () => {
     expect(() => balancePlan([4, -1, 2])).toThrow(InvalidPlanInputError);
     expect(() => balancePlan([4, 2.5, 2])).toThrow(InvalidPlanInputError);
@@ -71,12 +69,14 @@ describe('balancePlan - invariant checks (Case 1, Task 3)', () => {
     [1, 2, 3, 4, 5, 6, 100],
   ];
 
+  // Jumlah sebelum dan sesudah balancing harus tetap sama
   test.each(samples)('total is preserved for %j', (...args) => {
     const input = args as unknown as number[];
     const result = balancePlan(input);
     expect(totalOf(result.map((r) => r.balanced))).toBe(totalOf(input));
   });
 
+  // Slot yang dari awal tidak aktif tidak boleh tiba-tiba mendapat nilai
   test.each(samples)('inactive slots stay exactly 0 for %j', (...args) => {
     const input = args as unknown as number[];
     const result = balancePlan(input);
@@ -85,10 +85,12 @@ describe('balancePlan - invariant checks (Case 1, Task 3)', () => {
     });
   });
 
+  // Setelah dibagi rata, selisih antar slot aktif maksimal 1
   test.each(samples)('active-slot spread never exceeds 1 for %j', (...args) => {
     const input = args as unknown as number[];
     const result = balancePlan(input);
     const activeVals = result.filter((r) => r.isActive).map((r) => r.balanced);
+
     if (activeVals.length > 0) {
       const spread = Math.max(...activeVals) - Math.min(...activeVals);
       expect(spread).toBeLessThanOrEqual(1);
@@ -97,41 +99,34 @@ describe('balancePlan - invariant checks (Case 1, Task 3)', () => {
 });
 
 describe('balancePlan - additional edge cases (Case 1, Task 5)', () => {
-  // Edge case A: empty input.
-  // Bug this prevents: division by zero / index-out-of-range crash when a
-  // caller submits a plan with no slots at all (e.g. bad payload from UI).
+  // Input kosong sebaiknya langsung menghasilkan array kosong.
+  // Ini juga mencegah error kalau data dari UI ternyata tidak memiliki slot.
   test('empty input returns an empty result instead of throwing', () => {
     expect(balancePlan([])).toEqual([]);
   });
 
-  // Edge case B: large total across many active slots.
-  // Bug this prevents: precision/overflow issues from naive float math
-  // (e.g. using division without flooring, or losing remainder due to
-  // rounding) when totals are large.
+  // Coba dengan angka yang cukup besar untuk memastikan perhitungan
+  // tetap menggunakan pembagian dan sisa dengan benar.
   test('large totals still preserve sum and max spread <= 1', () => {
-    const input = [100000, 100001, 99999, 100002, 100000]; // total=500002
+    const input = [100000, 100001, 99999, 100002, 100000];
     const result = balancePlan(input);
+
     expect(totalOf(result.map((r) => r.balanced))).toBe(500002);
+
     const vals = result.map((r) => r.balanced);
     expect(Math.max(...vals) - Math.min(...vals)).toBeLessThanOrEqual(1);
   });
 
-  // Edge case C: a tie-group larger than the remainder.
-  // Bug this prevents: giving the "+1" to the wrong subset of tied slots
-  // (e.g. giving it to a later slot, or splitting it fractionally) when
-  // only some — not all — of the tied slots can receive the remainder.
+  // Test ini memastikan kalau jumlah sisa lebih kecil dari jumlah slot
+  // dengan nilai yang sama, yang dipilih tetap mulai dari index paling awal.
   test('remainder smaller than the tie group only rewards the earliest ties', () => {
-    // total=17, activeCount=4 -> base=4, remainder=1
-    // priority by (value desc, index asc): idx3(5), idx0(4), idx1(4), idx2(4)
+    // idx3 punya nilai terbesar, jadi dia mendapat prioritas terlebih dahulu.
     const result = balancePlan([4, 4, 4, 5]);
     expect(result.map((r) => r.balanced)).toEqual([4, 4, 4, 5]);
 
-    // Now force the remainder to land INSIDE a genuine tie group:
-    // total=14, activeCount=4 -> base=3, remainder=2
-    // priority: idx0(4), idx1(4)... wait use equal values on purpose:
-    const result2 = balancePlan([4, 4, 3, 3]); // total=14
-    // priority by (value desc, index asc): idx0(4), idx1(4), idx2(3), idx3(3)
-    // remainder=2 -> idx0 and idx1 get +1, idx2/idx3 (also tied at 3) get none
+    // idx0 dan idx1 punya nilai awal yang sama.
+    // Karena sisa = 2, keduanya mendapat tambahan +1.
+    const result2 = balancePlan([4, 4, 3, 3]);
     expect(result2.map((r) => r.balanced)).toEqual([4, 4, 3, 3]);
   });
 });
